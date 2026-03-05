@@ -1,0 +1,15 @@
+# Dependencies
+/node_modules
+/package-lock.json
+
+# WhatsApp Web.js Auth and Cache
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Local testing and temporary files
+test-cipher.js
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
