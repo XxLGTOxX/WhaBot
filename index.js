@@ -1,6 +1,7 @@
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 
 const qrcode = require('qrcode-terminal');
+const userRegistry = require('./userRegistry');
 
 const client = new Client({
     authStrategy: new LocalAuth()
@@ -25,7 +26,50 @@ function caesarCipher(text, shift) {
 
 client.on('message', async (message) => {
     const chat = await message.getChat();
+    const userId = message.from;
 
+    // Commands that don't require authentication
+    if (message.body.startsWith("!register")) {
+        const parts = message.body.split(" ");
+        if (parts.length === 2) {
+            const password = parts[1];
+            try {
+                await userRegistry.register(userId, password);
+                message.reply("✅ Registration successful! You can now !login");
+            } catch (error) {
+                message.reply(`❌ Registration failed: ${error.message}`);
+            }
+        } else {
+            message.reply("Usage: !register <password>");
+        }
+        return;
+    }
+
+    if (message.body.startsWith("!login")) {
+        const parts = message.body.split(" ");
+        if (parts.length === 2) {
+            const password = parts[1];
+            try {
+                await userRegistry.login(userId, password);
+                message.reply("✅ Login successful! All commands unlocked.");
+            } catch (error) {
+                message.reply(`❌ Login error: ${error.message}`);
+            }
+        } else {
+            message.reply("Usage: !login <password>");
+        }
+        return;
+    }
+
+    // Check authentication for all other commands
+    if (!userRegistry.isAuthenticated(userId)) {
+        if (message.body.startsWith("!") || ["ping", "que", "carnita asada"].includes(message.body.toLowerCase())) {
+            message.reply("Access Denied. Please !register <password> or !login <password> first.");
+        }
+        return;
+    }
+
+    // Authenticated Commands
     if (message.body.toLowerCase() === "ping") {
         message.reply("pong");
     } else if (message.body.startsWith("!cypher")) {
@@ -57,7 +101,7 @@ client.on('message', async (message) => {
         } else {
             message.reply("Usage: !decypher WORD SHIFT");
         }
-    } else if (message.body.toLowerCase() === "que"){
+    } else if (message.body.toLowerCase() === "que") {
         const url =
             "https://images7.memedroid.com/images/UPLOADED574/625f4dd6290b4.jpeg";
 
@@ -73,12 +117,12 @@ client.on('message', async (message) => {
             });
         } catch (error) {
             console.error("Failed to send sticker:", error);
-            }
-    } else if (message.body.toLowerCase() === "carnita asada"){
+        }
+    } else if (message.body.toLowerCase() === "carnita asada") {
         const url =
             "https://images7.memedroid.com/images/UPLOADED947/5bd53e2814909.jpeg";
 
-        try{
+        try {
             const media = await MessageMedia.fromUrl(url);
 
             await client.sendMessage(message.from, media, {
@@ -90,7 +134,10 @@ client.on('message', async (message) => {
             });
         } catch (error) {
             console.error("Failed to send sticker:", error);
-            }
+        }
+    } else if (message.body.toLowerCase() === "!logout") {
+        userRegistry.logout(userId);
+        message.reply("👋 Logged out successfully.");
     }
 });
 
